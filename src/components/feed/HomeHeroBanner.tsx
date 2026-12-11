@@ -11,18 +11,18 @@ type Slide = {
 
 const SLIDES: Slide[] = [
   {
-    image: "/sary/HARISOA.webp",
-    name: "Harisoa",
+    image: "/sary/ANJA.jpeg",
+    name: "Anja",
     lines: ["L'intelligence tarifaire", "humaine et augmentée"],
   },
   {
-    image: "/sary/MURIELLE.webp",
-    name: "Murielle",
+    image: "/sary/CHRISTINE.jpeg",
+    name: "Christine",
     lines: ["De la donnée brute", "à la décision éclairée"],
   },
   {
-    image: "/sary/OLIVA.webp",
-    name: "Oliva",
+    image: "/sary/RAVO.jpeg",
+    name: "Ravo",
     lines: ["La précision de l'IA.", "La fiabilité de l'humain"],
   },
 ];
