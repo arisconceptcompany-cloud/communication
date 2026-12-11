@@ -1,5 +1,7 @@
 import { PrismaClient, Role } from "@prisma/client";
 import bcrypt from "bcryptjs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import birthdayRecords from "./birthdays.json";
 
 const prisma = new PrismaClient();
@@ -204,186 +206,27 @@ async function main() {
     });
   }
 
-  const michael = await prisma.user.upsert({
-    where: { email: "michael@value-it.mg" },
-    update: {},
-    create: {
-      email: "michael@value-it.mg",
-      name: "Michaël Raharison",
-      passwordHash,
-      role: Role.EMPLOYEE,
-      department: "Technique",
-    },
-  });
+  // Les annonces de démonstration ne sont plus créées par le seed.
+  // Suppression one-shot de toutes les annonces existantes (et des
+  // notifications liées). Le marqueur persiste dans le volume de données
+  // Docker (/app/data) : la suppression n'est donc pas rejouée à chaque
+  // changement de SEED_VERSION.
+  const dataDir = process.env.INTRANET_DATA_DIR ?? path.join(process.cwd(), "data");
+  const announcementsResetMarker = path.join(
+    dataDir,
+    ".announcements-reset-v1"
+  );
 
-  const mamy = await prisma.user.upsert({
-    where: { email: "mamy@value-it.mg" },
-    update: {},
-    create: {
-      email: "mamy@value-it.mg",
-      name: "Mamy",
-      passwordHash,
-      role: Role.EMPLOYEE,
-      department: "Tech",
-    },
-  });
-
-  const welcomeExists = await prisma.announcement.findFirst({
-    where: { title: { contains: "DU NOUVEAU CHEZ VALUE-IT" } },
-  });
-
-  if (!welcomeExists) {
-    const rhUser = await prisma.user.findUnique({
-      where: { email: "rh@value-it.mg" },
-    });
-    const adminUser = await prisma.user.findUnique({
-      where: { email: "admin@value-it.mg" },
-    });
-    if (rhUser) {
-      const pollEnds = new Date();
-      pollEnds.setDate(pollEnds.getDate() + 2);
-
-      const post = await prisma.announcement.create({
-        data: {
-          title: "🌟 DU NOUVEAU CHEZ VALUE-IT ! 🌟",
-          body: `Bonjour à tous ! Grande nouvelle aujourd'hui. Nous accueillons notre nouveau Leader Technique.\nPlus de détails sur les nouveaux objectifs ici : https://www.valueit.local/objectifs2026\n\n#Welcome #TeamValueIt #Innovation`,
-          category: "celebration",
-          authorId: rhUser.id,
-          pinned: true,
-          moodActivity: "À l'écoute de l'équipe",
-          location: "à VALUE-IT — Siège Antananarivo",
-          targetDepartment: "Technique",
-          allowAnonymousComments: true,
-          taggedUserIds: JSON.stringify(
-            [michael.id, adminUser?.id].filter(Boolean)
-          ),
-          mediaGallery: JSON.stringify([
-            {
-              type: "image",
-              url: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?w=800",
-              label: "Photo de bienvenue",
-            },
-            {
-              type: "video",
-              url: "https://www.w3schools.com/html/mov_bbb.mp4",
-              label: "Mot du directeur (01:20)",
-            },
-          ]),
-          linkClicks: 45,
-          shareCount: 12,
-        },
-      });
-
-      const poll = await prisma.postPoll.create({
-        data: {
-          postId: post.id,
-          question:
-            "À quel projet de bienvenue voulez-vous participer pour l'équipe ?",
-          expiresAt: pollEnds,
-          options: {
-            create: [
-              {
-                label: "Option A : Petit-déjeuner d'accueil vendredi matin ☕",
-                sortOrder: 0,
-              },
-              {
-                label: "Option B : Afterwork d'intégration ce jeudi soir 🍕",
-                sortOrder: 1,
-              },
-            ],
-          },
-        },
-        include: { options: true },
-      });
-
-      const employe = await prisma.user.findUnique({
-        where: { email: "employe@value-it.mg" },
-      });
-      const [optA, optB] = poll.options;
-      const pollVoters: { id: string }[] = [];
-      for (let i = 0; i < 44; i++) {
-        const email = `voter${i}@value-it.mg`;
-        const v = await prisma.user.upsert({
-          where: { email },
-          update: {},
-          create: {
-            email,
-            name: `Collaborateur ${i + 1}`,
-            passwordHash,
-            role: Role.EMPLOYEE,
-            department: i % 2 === 0 ? "Technique" : "Opérations",
-          },
-        });
-        pollVoters.push(v);
-      }
-      for (let i = 0; i < pollVoters.length; i++) {
-        const option = i < 28 ? optA : optB;
-        if (!option) continue;
-        await prisma.postPollVote.create({
-          data: {
-            pollId: poll.id,
-            optionId: option.id,
-            userId: pollVoters[i].id,
-          },
-        });
-      }
-
-      if (mamy) {
-        await prisma.postComment.create({
-          data: {
-            postId: post.id,
-            authorId: mamy.id,
-            body: "Bienvenue dans la team ! Hâte de bosser ensemble. 🔥",
-          },
-        });
-      }
-
-      if (employe && michael) {
-        const parent = await prisma.postComment.findFirst({
-          where: { postId: post.id, authorId: mamy.id },
-        });
-        if (parent) {
-          await prisma.postComment.create({
-            data: {
-              postId: post.id,
-              authorId: michael.id,
-              parentId: parent.id,
-              body: "Merci Mamy, ravi d'être là ! 🙌",
-            },
-          });
-        }
-        await prisma.postComment.create({
-          data: {
-            postId: post.id,
-            authorId: employe.id,
-            isAnonymous: true,
-            anonymousLabel: "Anonyme_Renard",
-            body: "Super initiative pour le petit-déj ! (Posté anonymement)",
-          },
-        });
-      }
-
-      const reactionUsers = [employe, mamy, michael, adminUser].filter(
-        Boolean
-      ) as { id: string }[];
-      const types = ["like", "love", "idea", "wow", "clap"];
-      for (let i = 0; i < reactionUsers.length; i++) {
-        await prisma.postReaction.upsert({
-          where: {
-            postId_userId: {
-              postId: post.id,
-              userId: reactionUsers[i].id,
-            },
-          },
-          create: {
-            postId: post.id,
-            userId: reactionUsers[i].id,
-            type: types[i % types.length],
-          },
-          update: {},
-        });
-      }
-    }
+  if (!existsSync(announcementsResetMarker)) {
+    const [announcements, notifications] = await prisma.$transaction([
+      prisma.announcement.deleteMany({}),
+      prisma.notification.deleteMany({ where: { type: "announcement" } }),
+    ]);
+    mkdirSync(dataDir, { recursive: true });
+    writeFileSync(announcementsResetMarker, `${new Date().toISOString()}\n`);
+    console.log(
+      `→ ${announcements.count} annonce(s) et ${notifications.count} notification(s) supprimée(s).`
+    );
   }
 }
 
