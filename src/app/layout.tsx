@@ -1,19 +1,19 @@
 import type { Metadata } from "next";
-import { Inter, Quicksand } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
-const inter = Inter({
+const inter = localFont({
+  src: "../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2",
   variable: "--font-gilroy",
-  subsets: ["latin"],
   display: "swap",
-  weight: ["300", "400", "500", "600", "700", "800", "900"],
+  weight: "100 900",
 });
 
-const quicksand = Quicksand({
+const quicksand = localFont({
+  src: "../../node_modules/@fontsource-variable/quicksand/files/quicksand-latin-wght-normal.woff2",
   variable: "--font-quicksand",
-  subsets: ["latin"],
   display: "swap",
-  weight: ["300", "400", "500", "600", "700"],
+  weight: "300 700",
 });
 
 export const metadata: Metadata = {
@@ -29,8 +29,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-      <html lang="fr" className={`${inter.variable} ${quicksand.variable}`}>
-        <body>{children}</body>
+    <html lang="fr" className={`${inter.variable} ${quicksand.variable}`}>
+      <body>{children}</body>
     </html>
   );
 }
